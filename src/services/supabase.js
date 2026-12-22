@@ -19,6 +19,40 @@ const getHeaders = (extra = {}) => ({
   ...extra
 });
 
+// --- Manejo de sesión expirada ---
+const clearSession = () => {
+  localStorage.removeItem('klang_auth_session');
+};
+
+const notifySessionExpired = () => {
+  clearSession();
+  window.dispatchEvent(new Event('klang:session-expired'));
+};
+
+// Si la respuesta es 401, intenta refresh una vez y reintenta; si falla, notifica expiración.
+const fetchWithAuth = async (url, options = {}, retry = true) => {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${getAuthToken()}`,
+      'Content-Type': 'application/json'
+    }
+  });
+
+  if (res.status === 401 && retry) {
+    const refreshed = await supabaseService.refreshSession();
+    if (refreshed) {
+      return fetchWithAuth(url, options, false);
+    }
+    notifySessionExpired();
+    throw new Error('Sesión expirada. Volvé a iniciar sesión.');
+  }
+
+  return res;
+};
+
 export const supabaseService = {
   isConfigured: Boolean(SUPABASE_URL && SUPABASE_ANON_KEY),
 
@@ -51,34 +85,60 @@ export const supabaseService = {
     return data;
   },
 
+  async refreshSession() {
+    const raw = localStorage.getItem('klang_auth_session');
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed.refresh_token) return null;
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refresh_token: parsed.refresh_token })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      localStorage.setItem('klang_auth_session', JSON.stringify(data));
+      return data;
+    } catch {
+      return null;
+    }
+  },
+
   signOut() {
     localStorage.removeItem('klang_auth_session');
   },
 
   // 2. PERFILES ESTILO NETFLIX (klang_profiles)
   async getProfiles() {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/klang_profiles?select=*&order=updated_at.asc`, {
-      headers: getHeaders()
-    });
+    const res = await fetchWithAuth(
+      `${SUPABASE_URL}/rest/v1/klang_profiles?select=*&order=updated_at.asc`
+    );
     if (!res.ok) throw new Error('Error al cargar perfiles');
     return res.json();
   },
 
   async createProfile(profileData) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/klang_profiles`, {
+    const res = await fetchWithAuth(`${SUPABASE_URL}/rest/v1/klang_profiles`, {
       method: 'POST',
-      headers: getHeaders({ Prefer: 'return=representation' }),
+      headers: { Prefer: 'return=representation' },
       body: JSON.stringify(profileData)
     });
-    if (!res.ok) throw new Error('No se pudo crear el perfil');
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`No se pudo crear el perfil (${res.status}): ${body}`);
+    }
     const data = await res.json();
     return data[0];
   },
 
   async updateProfile(id, updates) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/klang_profiles?id=eq.${id}`, {
+    const res = await fetchWithAuth(`${SUPABASE_URL}/rest/v1/klang_profiles?id=eq.${id}`, {
       method: 'PATCH',
-      headers: getHeaders({ Prefer: 'return=representation' }),
+      headers: { Prefer: 'return=representation' },
       body: JSON.stringify({ ...updates, updated_at: new Date().toISOString() })
     });
     if (!res.ok) return null;
@@ -88,9 +148,8 @@ export const supabaseService = {
 
   // 3. PROGRESO DE LECCIONES (klang_lesson_progress)
   async getProgress(profileId) {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/klang_lesson_progress?profile_id=eq.${profileId}&select=lesson_id`,
-      { headers: getHeaders() }
+    const res = await fetchWithAuth(
+      `${SUPABASE_URL}/rest/v1/klang_lesson_progress?profile_id=eq.${profileId}&select=lesson_id`
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -98,18 +157,20 @@ export const supabaseService = {
   },
 
   async markLessonCompleted(profileId, lessonId) {
-    await fetch(`${SUPABASE_URL}/rest/v1/klang_lesson_progress?on_conflict=profile_id,lesson_id`, {
-      method: 'POST',
-      headers: getHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify({ profile_id: profileId, lesson_id: lessonId, completed: true })
-    });
+    await fetchWithAuth(
+      `${SUPABASE_URL}/rest/v1/klang_lesson_progress?on_conflict=profile_id,lesson_id`,
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ profile_id: profileId, lesson_id: lessonId, completed: true })
+      }
+    );
   },
 
   // 4. CUADERNO DE VOCABULARIO (klang_vocabulary)
   async getVocabulary(profileId) {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/klang_vocabulary?profile_id=eq.${profileId}&order=created_at.desc`,
-      { headers: getHeaders() }
+    const res = await fetchWithAuth(
+      `${SUPABASE_URL}/rest/v1/klang_vocabulary?profile_id=eq.${profileId}&order=created_at.desc`
     );
     if (!res.ok) return [];
     return res.json();
@@ -124,34 +185,36 @@ export const supabaseService = {
       phonetic: item.phonetic || '',
       lesson_id: item.lessonId || 'custom'
     }));
-    await fetch(`${SUPABASE_URL}/rest/v1/klang_vocabulary?on_conflict=profile_id,german`, {
-      method: 'POST',
-      headers: getHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify(payload)
-    });
+    await fetchWithAuth(
+      `${SUPABASE_URL}/rest/v1/klang_vocabulary?on_conflict=profile_id,german`,
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(payload)
+      }
+    );
   },
 
   async deleteVocabularyItem(profileId, german) {
-    await fetch(
+    await fetchWithAuth(
       `${SUPABASE_URL}/rest/v1/klang_vocabulary?profile_id=eq.${profileId}&german=eq.${encodeURIComponent(german)}`,
-      { method: 'DELETE', headers: getHeaders() }
+      { method: 'DELETE' }
     );
   },
 
   // 5. HISTORIAL DE SESIONES (klang_sessions)
   async getSessions(profileId) {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/klang_sessions?profile_id=eq.${profileId}&order=updated_at.desc&limit=10`,
-      { headers: getHeaders() }
+    const res = await fetchWithAuth(
+      `${SUPABASE_URL}/rest/v1/klang_sessions?profile_id=eq.${profileId}&order=updated_at.desc&limit=10`
     );
     if (!res.ok) return [];
     return res.json();
   },
 
   async saveSession(sessionObj) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/klang_sessions?on_conflict=id`, {
+    const res = await fetchWithAuth(`${SUPABASE_URL}/rest/v1/klang_sessions?on_conflict=id`, {
       method: 'POST',
-      headers: getHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
       body: JSON.stringify({ ...sessionObj, updated_at: new Date().toISOString() })
     });
     if (!res.ok) return null;
