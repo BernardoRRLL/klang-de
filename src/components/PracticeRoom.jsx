@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Mic, Volume2, ChevronLeft, SlidersHorizontal, Lightbulb,
-  HelpCircle, CheckCircle2, X, Radio, AlertTriangle, Send, Eye, EyeOff
+  LifeBuoy, CheckCircle2, X, Radio, AlertTriangle, Send, Eye, EyeOff
 } from 'lucide-react';
 import { TUTORS } from '../data/curriculum';
-import { translatePanicQuery, transcribeAudioWithGroq } from '../services/gemini';
+import { transcribeAudioWithGroq } from '../services/gemini';
 
 const MIN_TURNS_TO_COMPLETE = 6;
 
@@ -26,16 +26,13 @@ export default function PracticeRoom({
   onExitLesson
 }) {
   const [isListening, setIsListening] = useState(false);
+  const [isHelpListening, setIsHelpListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
-  const [errorMessage, setErrorMessage] = useState(''); // <-- Nuevo estado para errores
+  const [errorMessage, setErrorMessage] = useState('');
   
   const [showHintsDrawer, setShowHintsDrawer] = useState(false);
   const [showSettingsSheet, setShowSettingsSheet] = useState(false);
-  const [showPanicModal, setShowPanicModal] = useState(false);
-  const [panicQuery, setPanicQuery] = useState('');
-  const [panicResult, setPanicResult] = useState(null);
-  const [isPanicLoading, setIsPanicLoading] = useState(false);
   
   // Estado para rastrear qué mensajes tienen la traducción visible
   const [revealedTranslations, setRevealedTranslations] = useState(new Set());
@@ -43,6 +40,7 @@ export default function PracticeRoom({
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const chatEndRef = useRef(null);
+  const helpModeRef = useRef(false); // <-- Para saber si la grabación actual es de ayuda
 
   const activeTutor = TUTORS[tutorId] || TUTORS.stefan;
   const userTurnsCount = messages.filter((m) => m.role === 'user').length;
@@ -58,10 +56,11 @@ export default function PracticeRoom({
     if (msg.german_text) await onSpeakText(msg.german_text, speechRate, 'de');
   };
 
-  const startListening = async () => {
-    setErrorMessage(''); // Limpiar errores previos
+  const startListening = async (isHelp = false) => {
+    setErrorMessage('');
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setLiveTranscript('');
+    helpModeRef.current = isHelp;
     
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -85,14 +84,16 @@ export default function PracticeRoom({
       };
 
       mediaRecorder.onstop = async () => {
-        // Usamos el tipo de formato que logramos grabar
         const blobType = mediaRecorder.mimeType || mimeType;
         const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
         stream.getTracks().forEach(track => track.stop()); 
         
         setIsTranscribing(true);
         try {
-          const text = await transcribeAudioWithGroq(audioBlob);
+          // Si es ayuda, forzamos español. Si no, alemán.
+          const lang = helpModeRef.current ? 'es' : 'de';
+          const text = await transcribeAudioWithGroq(audioBlob, lang);
+          
           if (micMode === 'auto') {
             onSendUserTurn(text);
           } else {
@@ -103,21 +104,27 @@ export default function PracticeRoom({
           setErrorMessage("Error transcribiendo el audio. Revisa tu conexión.");
         } finally {
           setIsTranscribing(false);
+          helpModeRef.current = false;
         }
       };
 
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorder.start();
-      setIsListening(true);
+      if (isHelp) {
+        setIsHelpListening(true);
+      } else {
+        setIsListening(true);
+      }
     } catch (err) {
       setErrorMessage('Debes dar permiso al micrófono en tu navegador para usar esta función.');
     }
   };
 
   const stopListening = () => {
-    if (mediaRecorderRef.current && isListening) {
+    if (mediaRecorderRef.current && (isListening || isHelpListening)) {
       mediaRecorderRef.current.stop();
       setIsListening(false);
+      setIsHelpListening(false);
     }
   };
 
@@ -125,21 +132,6 @@ export default function PracticeRoom({
     if (liveTranscript.trim()) {
       onSendUserTurn(liveTranscript.trim());
       setLiveTranscript('');
-    }
-  };
-
-  const handlePanicTranslate = async (e) => {
-    e.preventDefault();
-    if (!panicQuery.trim()) return;
-    setIsPanicLoading(true);
-    try {
-      const res = await translatePanicQuery(panicQuery.trim());
-      setPanicResult(res);
-      onSpeakText(res.german, 0.8, 'de');
-    } catch {
-      setPanicResult({ german: 'Können Sie mir bitte helfen?', phonetic: 'Kénen zi mía bíte jélfen?', tip: 'Revisa tu conexión a internet.' });
-    } finally {
-      setIsPanicLoading(false);
     }
   };
 
@@ -192,12 +184,12 @@ export default function PracticeRoom({
             if (lastTutor) playBilingualAudio(lastTutor);
           }}
           className={`relative w-20 h-20 rounded-full bg-gradient-to-br ${activeTutor.accentColor} flex items-center justify-center shadow-2xl ${activeTutor.glowColor} transition-all duration-300 ${
-            isSpeaking ? 'scale-110 ring-8 ring-indigo-500/20' : isListening ? 'scale-105 ring-8 ring-rose-500/25' : ''
+            isSpeaking ? 'scale-110 ring-8 ring-indigo-500/20' : (isListening || isHelpListening) ? 'scale-105 ring-8 ring-rose-500/25' : ''
           }`}
         >
           <div className="flex items-center gap-1 h-7">
             {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} className={`w-1.5 rounded-full bg-white transition-all duration-150 ${isSpeaking ? i % 2 === 0 ? 'h-7 animate-bounce' : 'h-4 animate-pulse' : isListening ? 'h-5 bg-rose-200 animate-ping' : 'h-2 opacity-80'}`} />
+              <span key={i} className={`w-1.5 rounded-full bg-white transition-all duration-150 ${isSpeaking ? i % 2 === 0 ? 'h-7 animate-bounce' : 'h-4 animate-pulse' : (isListening || isHelpListening) ? 'h-5 bg-rose-200 animate-ping' : 'h-2 opacity-80'}`} />
             ))}
           </div>
         </button>
@@ -206,13 +198,12 @@ export default function PracticeRoom({
           <span className="text-xs font-semibold text-slate-300">{activeTutor.name}</span>
           <span className="mx-1.5 text-slate-700">·</span>
           <span className="text-[11px] text-slate-400">
-            {isSpeaking ? 'Hablándote...' : isListening ? 'Grabando audio...' : isTranscribing ? 'Transcribiendo...' : isAiThinking ? 'Pensando respuesta...' : 'Listo'}
+            {isSpeaking ? 'Hablándote...' : isHelpListening ? 'Grabando ayuda en español...' : isListening ? 'Grabando audio...' : isTranscribing ? 'Transcribiendo...' : isAiThinking ? 'Pensando respuesta...' : 'Listo'}
           </span>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 max-w-2xl mx-auto w-full">
-        {/* Banner de error local para reemplazar los alerts */}
         {errorMessage && (
           <div className="bg-rose-950/50 border border-rose-800 text-rose-200 px-4 py-3 rounded-2xl flex items-center justify-between text-sm shadow-lg mx-2">
             <span>{errorMessage}</span>
@@ -253,7 +244,6 @@ export default function PracticeRoom({
                   <div className="rounded-2xl bg-slate-950/90 border border-slate-800/80 p-3 flex flex-col gap-2 mt-2">
                     <div className="flex items-start justify-between gap-3">
                       <p className={`font-bold text-sm transition-colors duration-300 ${isRevealed ? 'text-sky-300' : 'text-amber-300'}`}>
-                         {/* AHORA USAMOS msg.translation_es DIRECTAMENTE */}
                          {isRevealed 
                             ? msg.translation_es || "Traducción no disponible." 
                             : msg.german_text}
@@ -361,21 +351,32 @@ export default function PracticeRoom({
                <span className="hidden sm:inline">Pistas</span>
             </button>
 
-            <button onClick={() => setShowPanicModal(true)} className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-300">
-              <HelpCircle className="w-5 h-5" />
+            <button
+              onClick={() => (isHelpListening ? stopListening() : startListening(true))}
+              disabled={isAiThinking || isTranscribing || isListening}
+              title="Ayuda en español"
+              className={`p-3.5 rounded-2xl border transition ${
+                isHelpListening
+                  ? 'bg-amber-600 border-amber-400 text-white animate-pulse'
+                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-amber-500/50 hover:text-amber-300'
+              } disabled:opacity-40`}
+            >
+              <LifeBuoy className="w-5 h-5" />
             </button>
 
             <button
-              onClick={() => (isListening ? stopListening() : startListening())}
+              onClick={() => ((isListening || isHelpListening) ? stopListening() : startListening(false))}
               disabled={isAiThinking || isTranscribing}
               className={`flex-1 py-4 px-2 sm:px-6 rounded-3xl font-bold text-sm flex items-center justify-center gap-1.5 sm:gap-2.5 shadow-xl transition-all ${
                 isListening
                   ? 'bg-rose-600 text-white ring-4 ring-rose-500/30 animate-pulse'
+                  : isHelpListening
+                  ? 'bg-slate-700 text-slate-300'
                   : 'bg-gradient-to-r from-indigo-600 to-blue-600'
               }`}
             >
               {micMode === 'ptt' ? <Mic className="w-5 h-5 shrink-0" /> : <Radio className="w-5 h-5 shrink-0" />}
-              <span className="truncate">{isListening ? 'Detener' : 'Grabar Audio'}</span>
+              <span className="truncate">{isListening ? 'Detener' : isHelpListening ? 'Ayuda grabando...' : 'Grabar Audio'}</span>
             </button>
           </div>
         </div>
