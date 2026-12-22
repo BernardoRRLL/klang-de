@@ -6,8 +6,6 @@ import {
 import { TUTORS } from '../data/curriculum';
 import { transcribeAudioWithGroq } from '../services/gemini';
 
-const MIN_TURNS_TO_COMPLETE = 6;
-
 export default function PracticeRoom({
   lesson,
   tutorId,
@@ -40,12 +38,19 @@ export default function PracticeRoom({
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const chatEndRef = useRef(null);
-  const helpModeRef = useRef(false); // <-- Para saber si la grabación actual es de ayuda
+  const helpModeRef = useRef(false);
 
   const activeTutor = TUTORS[tutorId] || TUTORS.stefan;
-  const userTurnsCount = messages.filter((m) => m.role === 'user').length;
-  const progressPercent = Math.min(100, Math.round(((userTurnsCount / MIN_TURNS_TO_COMPLETE) * 0.6 + (completedObjectives.length / (lesson?.objectives?.length || 3)) * 0.4) * 100));
-  const canCompleteLesson = userTurnsCount >= MIN_TURNS_TO_COMPLETE;
+  
+  // Progreso basado SOLO en objetivos cumplidos
+  const totalObjectives = lesson?.objectives?.length || 0;
+  const completedCount = completedObjectives.length;
+  const progressPercent = totalObjectives > 0 
+    ? Math.min(100, Math.round((completedCount / totalObjectives) * 100)) 
+    : 0;
+  
+  // El botón "Completar" aparece solo cuando se cumplen TODOS los objetivos
+  const canCompleteLesson = totalObjectives > 0 && completedCount >= totalObjectives;
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -90,7 +95,6 @@ export default function PracticeRoom({
         
         setIsTranscribing(true);
         try {
-          // Si es ayuda, forzamos español. Si no, alemán.
           const lang = helpModeRef.current ? 'es' : 'de';
           const text = await transcribeAudioWithGroq(audioBlob, lang);
           
