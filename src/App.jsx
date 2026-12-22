@@ -358,6 +358,10 @@ function AppContent() {
           await supabaseService.updateProfile(id, updates);
           await loadProfilesData();
         }}
+        onDeleteProfile={async (id) => {
+          await supabaseService.deleteProfile(id);
+          await loadProfilesData();
+        }}
         onLogout={() => {
           supabaseService.signOut();
           setAuthSession(null);
