@@ -146,6 +146,16 @@ export const supabaseService = {
     return data[0];
   },
 
+  async deleteProfile(id) {
+    const res = await fetchWithAuth(`${SUPABASE_URL}/rest/v1/klang_profiles?id=eq.${id}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`No se pudo borrar el perfil (${res.status}): ${body}`);
+    }
+  },
+
   // 3. PROGRESO DE LECCIONES (klang_lesson_progress)
   async getProgress(profileId) {
     const res = await fetchWithAuth(
