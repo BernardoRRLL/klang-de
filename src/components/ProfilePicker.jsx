@@ -11,11 +11,13 @@ export default function ProfilePicker({
   onLogout
 }) {
   const [isEditingMode, setIsEditingMode] = useState(false);
-  const [modalProfile, setModalProfile] = useState(null); // null | { isNew, id, name, avatar_color, avatar_icon, avatar_image }
+  const [modalProfile, setModalProfile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const fileInputRef = useRef(null);
 
   const openNewProfileModal = () => {
+    setSaveError('');
     setModalProfile({
       isNew: true,
       name: '',
@@ -27,6 +29,7 @@ export default function ProfilePicker({
   };
 
   const openEditProfileModal = (profile) => {
+    setSaveError('');
     setModalProfile({
       isNew: false,
       ...profile,
@@ -49,6 +52,7 @@ export default function ProfilePicker({
     e.preventDefault();
     if (!modalProfile.name.trim()) return;
     setSaving(true);
+    setSaveError('');
     try {
       if (modalProfile.isNew) {
         const cleanId = modalProfile.name
@@ -81,6 +85,9 @@ export default function ProfilePicker({
       }
       setModalProfile(null);
       setIsEditingMode(false);
+    } catch (err) {
+      console.error('Error guardando perfil:', err);
+      setSaveError(err.message || 'No se pudo guardar el perfil');
     } finally {
       setSaving(false);
     }
@@ -171,7 +178,6 @@ export default function ProfilePicker({
             </button>
           ))}
 
-          {/* Botón Estilo Netflix para Agregar Nuevo Perfil */}
           <button
             onClick={openNewProfileModal}
             className="group flex flex-col items-center gap-3 focus:outline-none"
@@ -196,7 +202,6 @@ export default function ProfilePicker({
         Sincronizado de forma segura con Supabase Auth
       </footer>
 
-      {/* Modal para Crear o Editar Perfil (Foto con Cámara o Ícono) */}
       {modalProfile && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <form
@@ -216,7 +221,12 @@ export default function ProfilePicker({
               </button>
             </div>
 
-            {/* Vista previa del Avatar + Botón de Cámara del Teléfono */}
+            {saveError && (
+              <div className="rounded-2xl bg-rose-950/60 border border-rose-800/70 p-3 text-xs text-rose-200">
+                {saveError}
+              </div>
+            )}
+
             <div className="flex flex-col items-center gap-3">
               <div className="relative w-24 h-24 rounded-3xl overflow-hidden shadow-lg">
                 {modalProfile.avatar_image ? (
@@ -263,7 +273,6 @@ export default function ProfilePicker({
               </div>
             </div>
 
-            {/* Nombre */}
             <div>
               <label className="block text-xs text-slate-400 mb-1">Nombre del perfil</label>
               <input
@@ -276,7 +285,6 @@ export default function ProfilePicker({
               />
             </div>
 
-            {/* Selector de Ícono y Color (si no usa foto) */}
             {!modalProfile.avatar_image && (
               <div className="space-y-3">
                 <div>
