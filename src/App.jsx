@@ -61,7 +61,6 @@ function AppContent() {
     }
   }, [authSession]);
 
-  // Escuchar expiración de sesión (401 desde supabase.js)
   useEffect(() => {
     const onExpired = () => {
       supabaseService.signOut();
@@ -74,7 +73,6 @@ function AppContent() {
     return () => window.removeEventListener('klang:session-expired', onExpired);
   }, []);
 
-  // Refrescar sesión al volver a la pestaña si pasó tiempo
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && authSession) {
@@ -184,6 +182,7 @@ function AppContent() {
         tutorId: activeProfile.preferred_tutor || 'stefan',
         correctionMode: activeProfile.correction_mode || 'strict',
         studentName: activeProfile.name,
+        studentLevel: activeProfile.current_level,
         isInitial: true
       });
 
@@ -194,6 +193,7 @@ function AppContent() {
         german_text: aiRes.german_text || '',
         translation_es: aiRes.translation_es || '',
         has_error: aiRes.has_error || false,
+        correction_level: aiRes.correction_level || 'none',
         correction_es: aiRes.correction_es || '',
         correction_de: aiRes.correction_de || '',
         suggestions: aiRes.suggestions || []
@@ -248,6 +248,7 @@ function AppContent() {
         tutorId: activeProfile.preferred_tutor || 'stefan',
         correctionMode: activeProfile.correction_mode || 'strict',
         studentName: activeProfile.name,
+        studentLevel: activeProfile.current_level,
         isInitial: false
       });
 
@@ -258,6 +259,7 @@ function AppContent() {
         german_text: aiRes.german_text || '',
         translation_es: aiRes.translation_es || '',
         has_error: aiRes.has_error || false,
+        correction_level: aiRes.correction_level || 'none',
         correction_es: aiRes.correction_es || '',
         correction_de: aiRes.correction_de || '',
         suggestions: aiRes.suggestions || []
