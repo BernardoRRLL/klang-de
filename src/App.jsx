@@ -8,7 +8,6 @@ import Dashboard from './components/Dashboard';
 import PracticeRoom from './components/PracticeRoom';
 import NotebookView from './components/NotebookView';
 
-// Función auxiliar para generar IDs seguros
 const generateId = () => {
   return crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 };
@@ -17,7 +16,7 @@ function AppContent() {
   const [authSession, setAuthSession] = useState(() => supabaseService.getCurrentSession());
   const [profiles, setProfiles] = useState([]);
   const [activeProfileId, setActiveProfileId] = useState(null);
-  const [view, setView] = useState('profiles'); // 'profiles' | 'dashboard' | 'session' | 'notebook'
+  const [view, setView] = useState('profiles');
 
   const [activeLesson, setActiveLesson] = useState(null);
   const [activeSessionId, setActiveSessionId] = useState(null);
@@ -62,14 +61,36 @@ function AppContent() {
     }
   }, [authSession]);
 
-  // Forzar la carga de voces en navegadores basados en WebKit/Chrome
+  // Escuchar expiración de sesión (401 desde supabase.js)
+  useEffect(() => {
+    const onExpired = () => {
+      supabaseService.signOut();
+      setAuthSession(null);
+      setProfiles([]);
+      setActiveProfileId(null);
+      setView('profiles');
+    };
+    window.addEventListener('klang:session-expired', onExpired);
+    return () => window.removeEventListener('klang:session-expired', onExpired);
+  }, []);
+
+  // Refrescar sesión al volver a la pestaña si pasó tiempo
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && authSession) {
+        supabaseService.refreshSession().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [authSession]);
+
   useEffect(() => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.getVoices();
     }
   }, []);
 
-  // Síntesis de voz nativa con selección de género
   const speakText = async (text, customRate = null, lang = 'de') => {
     if (!text) return;
     const rate = customRate || activeProfile?.speech_rate || 0.85;
@@ -79,16 +100,15 @@ function AppContent() {
       audioPlayerRef.current.pause();
       audioPlayerRef.current = null;
     }
-    
+
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       setIsSpeaking(true);
 
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang === 'es' ? 'es-ES' : 'de-DE'; 
+      utterance.lang = lang === 'es' ? 'es-ES' : 'de-DE';
       utterance.rate = rate;
-      
-      // Escaneo de voces instaladas
+
       const voices = window.speechSynthesis.getVoices();
       const langPrefix = lang === 'es' ? 'es' : 'de';
       const availableVoices = voices.filter(v => v.lang.toLowerCase().startsWith(langPrefix));
@@ -114,7 +134,7 @@ function AppContent() {
 
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);
-      
+
       window.speechSynthesis.speak(utterance);
     } else {
       console.warn("Este navegador no soporta síntesis de voz nativa.");
@@ -139,10 +159,10 @@ function AppContent() {
       setActiveSessionId(existingSession.id);
       setMessages(existingSession.messages);
       const lastTutor = [...existingSession.messages].reverse().find((m) => m.role === 'tutor');
-      
+
       setSuggestedReplies(lastTutor?.suggestions || lastTutor?.suggested_replies || []);
       setCompletedObjectives([]);
-      
+
       if (lastTutor?.spanish_text) speakText(lastTutor.spanish_text, 1.0, 'es');
       else if (lastTutor?.german_text) speakText(lastTutor.german_text, undefined, 'de');
       else if (lastTutor?.spoken_response) speakText(lastTutor.spoken_response, undefined, 'de');
@@ -172,7 +192,7 @@ function AppContent() {
         role: 'tutor',
         spanish_text: aiRes.spanish_text || '',
         german_text: aiRes.german_text || '',
-        translation_es: aiRes.translation_es || '', // <-- Recibimos la nueva traducción
+        translation_es: aiRes.translation_es || '',
         has_error: aiRes.has_error || false,
         correction_es: aiRes.correction_es || '',
         correction_de: aiRes.correction_de || '',
@@ -181,7 +201,7 @@ function AppContent() {
 
       setMessages([firstMsg]);
       setSuggestedReplies(firstMsg.suggestions);
-      
+
       if (firstMsg.spanish_text) speakText(firstMsg.spanish_text, 1.0, 'es');
       else if (firstMsg.german_text) speakText(firstMsg.german_text, undefined, 'de');
 
@@ -236,7 +256,7 @@ function AppContent() {
         role: 'tutor',
         spanish_text: aiRes.spanish_text || '',
         german_text: aiRes.german_text || '',
-        translation_es: aiRes.translation_es || '', // <-- Recibimos la nueva traducción
+        translation_es: aiRes.translation_es || '',
         has_error: aiRes.has_error || false,
         correction_es: aiRes.correction_es || '',
         correction_de: aiRes.correction_de || '',
@@ -400,7 +420,6 @@ function AppContent() {
   );
 }
 
-// Envolvemos todo el componente en el ErrorBoundary
 export default function App() {
   return (
     <ErrorBoundary>
