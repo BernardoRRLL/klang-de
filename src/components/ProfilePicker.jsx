@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Plus, Camera, Pencil, LogOut, Check, X } from 'lucide-react';
+import { Plus, Camera, Pencil, LogOut, Check, X, Trash2 } from 'lucide-react';
 import { AVATAR_COLORS, AVATAR_ICONS } from '../data/curriculum';
 import { compressAvatarImage } from '../services/supabase';
 
@@ -8,12 +8,14 @@ export default function ProfilePicker({
   onSelectProfile,
   onCreateProfile,
   onUpdateProfile,
+  onDeleteProfile,
   onLogout
 }) {
   const [isEditingMode, setIsEditingMode] = useState(false);
   const [modalProfile, setModalProfile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
   const fileInputRef = useRef(null);
 
   const openNewProfileModal = () => {
@@ -93,6 +95,22 @@ export default function ProfilePicker({
     }
   };
 
+  const handleDeleteProfile = async (profile) => {
+    const confirmed = window.confirm(
+      `¿Borrar el perfil "${profile.name}"? Se eliminarán también su progreso, cuaderno y sesiones. Esta acción no se puede deshacer.`
+    );
+    if (!confirmed) return;
+    setDeletingId(profile.id);
+    try {
+      await onDeleteProfile(profile.id);
+    } catch (err) {
+      console.error('Error borrando perfil:', err);
+      alert(`No se pudo borrar el perfil: ${err.message}`);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-6 select-none">
       <header className="flex items-center justify-between max-w-2xl mx-auto w-full">
@@ -136,46 +154,59 @@ export default function ProfilePicker({
 
         <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8">
           {profiles.map((profile) => (
-            <button
-              key={profile.id}
-              onClick={() => (isEditingMode ? openEditProfileModal(profile) : onSelectProfile(profile))}
-              className="group flex flex-col items-center gap-3 focus:outline-none"
-            >
-              <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden shadow-xl transition-transform duration-200 group-hover:scale-105 ring-2 ring-transparent group-hover:ring-white/80">
-                {profile.avatar_image ? (
-                  <img
-                    src={profile.avatar_image}
-                    alt={profile.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div
-                    className={`w-full h-full bg-gradient-to-br ${
-                      profile.avatar_color || AVATAR_COLORS[0]
-                    } flex items-center justify-center text-4xl`}
-                  >
-                    {profile.avatar_icon && profile.avatar_icon !== 'user'
-                      ? profile.avatar_icon
-                      : profile.name[0]?.toUpperCase()}
-                  </div>
-                )}
-
-                {isEditingMode && (
-                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                    <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur flex items-center justify-center">
-                      <Pencil className="w-5 h-5 text-white" />
+            <div key={profile.id} className="relative group flex flex-col items-center gap-3">
+              <button
+                onClick={() => (isEditingMode ? openEditProfileModal(profile) : onSelectProfile(profile))}
+                className="flex flex-col items-center gap-3 focus:outline-none"
+              >
+                <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden shadow-xl transition-transform duration-200 group-hover:scale-105 ring-2 ring-transparent group-hover:ring-white/80">
+                  {profile.avatar_image ? (
+                    <img
+                      src={profile.avatar_image}
+                      alt={profile.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={`w-full h-full bg-gradient-to-br ${
+                        profile.avatar_color || AVATAR_COLORS[0]
+                      } flex items-center justify-center text-4xl`}
+                    >
+                      {profile.avatar_icon && profile.avatar_icon !== 'user'
+                        ? profile.avatar_icon
+                        : profile.name[0]?.toUpperCase()}
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
 
-              <div className="text-center">
-                <span className="block font-bold text-base text-slate-200 group-hover:text-white">
-                  {profile.name}
-                </span>
-                <span className="block text-[11px] text-slate-500">{profile.current_level}</span>
-              </div>
-            </button>
+                  {isEditingMode && (
+                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur flex items-center justify-center">
+                        <Pencil className="w-5 h-5 text-white" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-center">
+                  <span className="block font-bold text-base text-slate-200 group-hover:text-white">
+                    {profile.name}
+                  </span>
+                  <span className="block text-[11px] text-slate-500">{profile.current_level}</span>
+                </div>
+              </button>
+
+              {isEditingMode && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteProfile(profile)}
+                  disabled={deletingId === profile.id}
+                  className="absolute -top-2 -right-2 p-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg disabled:opacity-50"
+                  title="Borrar perfil"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           ))}
 
           <button
