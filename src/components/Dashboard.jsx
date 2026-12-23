@@ -480,7 +480,7 @@ export default function Dashboard({
 
                   {isExpanded && (
                     <div className="px-4 pb-4 space-y-2 border-t border-slate-800/60 pt-3">
-                      {module.lessons.map((lesson, lessonIdx) => {
+                      {module.lessons.map((lesson) => {
                         const isCompleted = completedLessons.includes(lesson.id);
                         return (
                           <div
@@ -494,7 +494,7 @@ export default function Dashboard({
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="flex items-center gap-2">
                                 <h4 className="font-bold text-xs text-white">
-                                  {lessonIdx + 1}. {lesson.title}
+                                  {lesson.title}
                                 </h4>
                                 {isCompleted && (
                                   <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold shrink-0">
