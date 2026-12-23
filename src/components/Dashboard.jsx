@@ -5,6 +5,20 @@ import {
 } from 'lucide-react';
 import { CURRICULUM, TUTORS } from '../data/curriculum';
 
+// Extrae el subnivel (A1.1, A1.2, A2.1, A2.2) del id del módulo (a11-... -> A1.1)
+const getSublevel = (moduleId) => {
+  const prefix = (moduleId || '').slice(0, 3); // 'a11', 'a12', 'a21', 'a22'
+  const map = {
+    a11: 'A1.1',
+    a12: 'A1.2',
+    a21: 'A2.1',
+    a22: 'A2.2'
+  };
+  return map[prefix] || 'Otros';
+};
+
+const SUBLEVEL_ORDER = ['A1.1', 'A1.2', 'A2.1', 'A2.2'];
+
 export default function Dashboard({
   profile,
   tutorId,
@@ -15,34 +29,45 @@ export default function Dashboard({
 }) {
   const [customTopic, setCustomTopic] = useState('');
   const [showCustom, setShowCustom] = useState(false);
-  const [expandedModules, setExpandedModules] = useState(() => {
-    // Por defecto, expandir la primera ruta que no esté completa
-    const completed = profile.completedLessons || [];
-    const firstIncomplete = CURRICULUM.find((m) =>
-      m.lessons.some((l) => !completed.includes(l.id))
-    );
-    return firstIncomplete ? { [firstIncomplete.id]: true } : {};
-  });
 
-  const activeTutor = TUTORS[tutorId] || TUTORS.stefan;
   const completedLessons = profile.completedLessons || [];
   const allLessons = CURRICULUM.flatMap((m) => m.lessons);
   const totalLessons = allLessons.length;
   const completedCount = allLessons.filter((l) => completedLessons.includes(l.id)).length;
   const progressPercent = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 
-  // Próxima lección: la primera no completada
   const nextLesson = allLessons.find((l) => !completedLessons.includes(l.id)) || null;
+  const activeTutor = TUTORS[tutorId] || TUTORS.stefan;
 
-  // Última sesión guardada (para "Continuar")
   const savedSessions = profile.savedSessions || [];
   const lastSession = savedSessions.length > 0 ? savedSessions[0] : null;
 
+  // Agrupar módulos por subnivel
+  const modulesBySublevel = CURRICULUM.reduce((acc, mod) => {
+    const sub = getSublevel(mod.id);
+    if (!acc[sub]) acc[sub] = [];
+    acc[sub].push(mod);
+    return acc;
+  }, {});
+
+  const availableSublevels = SUBLEVEL_ORDER.filter((s) => modulesBySublevel[s]?.length > 0);
+
+  // Subnivel activo por defecto: el de la próxima lección pendiente (o el primero)
+  const defaultSublevel = (() => {
+    if (!nextLesson) return availableSublevels[0];
+    const mod = CURRICULUM.find((m) => m.lessons.some((l) => l.id === nextLesson.id));
+    return mod ? getSublevel(mod.id) : availableSublevels[0];
+  })();
+
+  const [activeSublevel, setActiveSublevel] = useState(defaultSublevel);
+  const [expandedModuleId, setExpandedModuleId] = useState(() => {
+    if (!nextLesson) return null;
+    const mod = CURRICULUM.find((m) => m.lessons.some((l) => l.id === nextLesson.id));
+    return mod ? mod.id : null;
+  });
+
   const toggleModule = (moduleId) => {
-    setExpandedModules((prev) => ({
-      ...prev,
-      [moduleId]: !prev[moduleId]
-    }));
+    setExpandedModuleId((prev) => (prev === moduleId ? null : moduleId));
   };
 
   const handleStartCustom = (e) => {
@@ -79,6 +104,17 @@ export default function Dashboard({
       },
       sess
     );
+  };
+
+  // Progreso por subnivel (lecciones completadas / total del subnivel)
+  const getSublevelProgress = (sub) => {
+    const mods = modulesBySublevel[sub] || [];
+    const total = mods.reduce((sum, m) => sum + m.lessons.length, 0);
+    const done = mods.reduce(
+      (sum, m) => sum + m.lessons.filter((l) => completedLessons.includes(l.id)).length,
+      0
+    );
+    return { done, total };
   };
 
   return (
@@ -150,7 +186,6 @@ export default function Dashboard({
                 {completedCount} de {totalLessons} sesiones completadas · {progressPercent}%
               </p>
 
-              {/* Barra de progreso */}
               <div className="mt-3 w-full h-2 bg-slate-950 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-indigo-500 via-emerald-400 to-teal-400 transition-all duration-700"
@@ -174,7 +209,6 @@ export default function Dashboard({
             <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-400">Practicando con</span>
               <span className="font-bold text-white">{activeTutor.name}</span>
-              <span className="text-slate-500">· {activeTutor.role}</span>
             </div>
             <div className="flex bg-slate-950 p-1 rounded-2xl border border-slate-800">
               {Object.values(TUTORS).map((t) => (
@@ -353,125 +387,147 @@ export default function Dashboard({
           </section>
         )}
 
-        {/* RUTAS COMO MAPA DE PROGRESO */}
+        {/* RUTAS CON TABS POR SUBNIVEL */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-sm text-white">Tus rutas</h2>
             <span className="text-[11px] text-slate-500">
-              {CURRICULUM.length} rutas · {totalLessons} sesiones
+              {availableSublevels.length} subniveles
             </span>
           </div>
 
-          {CURRICULUM.map((module) => {
-            const Icon = module.icon;
-            const moduleCompleted = module.lessons.filter((l) =>
-              completedLessons.includes(l.id)
-            ).length;
-            const moduleTotal = module.lessons.length;
-            const isExpanded = !!expandedModules[module.id];
-            const moduleDone = moduleCompleted === moduleTotal;
-
-            return (
-              <div
-                key={module.id}
-                className={`rounded-3xl border overflow-hidden transition ${
-                  moduleDone
-                    ? 'bg-emerald-950/20 border-emerald-800/40'
-                    : 'bg-slate-900/70 border-slate-800/80'
-                }`}
-              >
+          {/* Tabs */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {availableSublevels.map((sub) => {
+              const { done, total } = getSublevelProgress(sub);
+              const isActive = activeSublevel === sub;
+              const isDone = total > 0 && done === total;
+              return (
                 <button
-                  onClick={() => toggleModule(module.id)}
-                  className="w-full px-4 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-900/60 transition"
+                  key={sub}
+                  onClick={() => {
+                    setActiveSublevel(sub);
+                    setExpandedModuleId(null);
+                  }}
+                  className={`px-3.5 py-2 rounded-2xl text-xs font-semibold border transition shrink-0 flex items-center gap-2 ${
+                    isActive
+                      ? 'bg-slate-800 border-slate-700 text-white shadow'
+                      : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
                 >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                        moduleDone
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-slate-950 text-amber-400'
-                      }`}
-                    >
-                      {moduleDone ? <CheckCircle2 className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-bold text-sm text-white truncate">{module.title}</h3>
-                      <p className="text-[11px] text-slate-400 line-clamp-1">
-                        {module.description}
-                      </p>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <div className="w-24 h-1 bg-slate-950 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full transition-all ${
-                              moduleDone ? 'bg-emerald-400' : 'bg-amber-400'
-                            }`}
-                            style={{
-                              width: `${moduleTotal > 0 ? (moduleCompleted / moduleTotal) * 100 : 0}%`
-                            }}
-                          />
-                        </div>
-                        <span className="text-[10px] text-slate-500 font-semibold">
-                          {moduleCompleted}/{moduleTotal}
-                        </span>
+                  <span>{sub}</span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                      isDone
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-slate-950 text-slate-400'
+                    }`}
+                  >
+                    {done}/{total}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Módulos del subnivel activo */}
+          <div className="space-y-2.5">
+            {(modulesBySublevel[activeSublevel] || []).map((module) => {
+              const Icon = module.icon;
+              const moduleCompleted = module.lessons.filter((l) =>
+                completedLessons.includes(l.id)
+              ).length;
+              const moduleTotal = module.lessons.length;
+              const isExpanded = expandedModuleId === module.id;
+              const moduleDone = moduleCompleted === moduleTotal;
+
+              return (
+                <div
+                  key={module.id}
+                  className={`rounded-3xl border overflow-hidden transition ${
+                    moduleDone
+                      ? 'bg-emerald-950/20 border-emerald-800/40'
+                      : 'bg-slate-900/70 border-slate-800/80'
+                  }`}
+                >
+                  <button
+                    onClick={() => toggleModule(module.id)}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900/60 transition"
+                  >
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          moduleDone
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-slate-950 text-amber-400'
+                        }`}
+                      >
+                        {moduleDone ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-sm text-white truncate">{module.title}</h3>
+                        <p className="text-[11px] text-slate-500">
+                          {moduleCompleted}/{moduleTotal} lecciones
+                        </p>
                       </div>
                     </div>
-                  </div>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
-                      isExpanded ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-                {isExpanded && (
-                  <div className="px-4 pb-4 space-y-2 border-t border-slate-800/60 pt-3">
-                    {module.lessons.map((lesson) => {
-                      const isCompleted = completedLessons.includes(lesson.id);
-                      return (
-                        <div
-                          key={lesson.id}
-                          className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition ${
-                            isCompleted
-                              ? 'bg-emerald-950/20 border-emerald-800/30'
-                              : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
-                          }`}
-                        >
-                          <div className="space-y-1 flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-amber-400">
-                                {lesson.id} · {lesson.level}
-                              </span>
-                              {isCompleted && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
-                                  <CheckCircle2 className="w-3 h-3" /> Superada
-                                </span>
-                              )}
-                            </div>
-                            <h4 className="font-bold text-xs text-white">{lesson.title}</h4>
-                            <p className="text-[11px] text-slate-400 line-clamp-2">
-                              {lesson.scenario}
-                            </p>
-                          </div>
-
-                          <button
-                            onClick={() => onStartLesson(lesson)}
-                            className={`px-3.5 py-2 rounded-xl font-bold text-[11px] flex items-center gap-1.5 shrink-0 transition ${
+                  {isExpanded && (
+                    <div className="px-4 pb-4 space-y-2 border-t border-slate-800/60 pt-3">
+                      {module.lessons.map((lesson) => {
+                        const isCompleted = completedLessons.includes(lesson.id);
+                        return (
+                          <div
+                            key={lesson.id}
+                            className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition ${
                               isCompleted
-                                ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                                ? 'bg-emerald-950/20 border-emerald-800/30'
+                                : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
                             }`}
                           >
-                            <Play className="w-3 h-3 fill-current" />
-                            <span>{isCompleted ? 'Repasar' : 'Entrar'}</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-amber-400">
+                                  {lesson.id} · {lesson.level}
+                                </span>
+                                {isCompleted && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
+                                    <CheckCircle2 className="w-3 h-3" /> Superada
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="font-bold text-xs text-white">{lesson.title}</h4>
+                              <p className="text-[11px] text-slate-400 line-clamp-2">
+                                {lesson.scenario}
+                              </p>
+                            </div>
+
+                            <button
+                              onClick={() => onStartLesson(lesson)}
+                              className={`px-3.5 py-2 rounded-xl font-bold text-[11px] flex items-center gap-1.5 shrink-0 transition ${
+                                isCompleted
+                                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                                  : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                              }`}
+                            >
+                              <Play className="w-3 h-3 fill-current" />
+                              <span>{isCompleted ? 'Repasar' : 'Entrar'}</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       </main>
     </div>
