@@ -1,4 +1,5 @@
 import { CURRICULUM_A1 } from './curriculum-a1';
+import { CURRICULUM_A2 } from './curriculum-a2';
 
 export const TUTORS = {
   stefan: {
@@ -29,7 +30,8 @@ export const AVATAR_COLORS = [
 
 export const AVATAR_ICONS = ['👤', '⛵', '🏔️', '🚴', '🎯', '🎧', '🦊', '⚡'];
 
-// Currículum combinado. Por ahora solo A1; cuando exista A2, se suma acá.
+// Currículum combinado: A1 + A2
 export const CURRICULUM = [
-  ...CURRICULUM_A1
+  ...CURRICULUM_A1,
+  ...CURRICULUM_A2
 ];
