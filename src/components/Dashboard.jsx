@@ -7,7 +7,7 @@ import { CURRICULUM, TUTORS } from '../data/curriculum';
 
 // Extrae el subnivel (A1.1, A1.2, A2.1, A2.2) del id del módulo (a11-... -> A1.1)
 const getSublevel = (moduleId) => {
-  const prefix = (moduleId || '').slice(0, 3); // 'a11', 'a12', 'a21', 'a22'
+  const prefix = (moduleId || '').slice(0, 3);
   const map = {
     a11: 'A1.1',
     a12: 'A1.2',
@@ -52,7 +52,7 @@ export default function Dashboard({
 
   const availableSublevels = SUBLEVEL_ORDER.filter((s) => modulesBySublevel[s]?.length > 0);
 
-  // Subnivel activo por defecto: el de la próxima lección pendiente (o el primero)
+  // Subnivel activo por defecto: el de la próxima lección pendiente
   const defaultSublevel = (() => {
     if (!nextLesson) return availableSublevels[0];
     const mod = CURRICULUM.find((m) => m.lessons.some((l) => l.id === nextLesson.id));
@@ -106,7 +106,6 @@ export default function Dashboard({
     );
   };
 
-  // Progreso por subnivel (lecciones completadas / total del subnivel)
   const getSublevelProgress = (sub) => {
     const mods = modulesBySublevel[sub] || [];
     const total = mods.reduce((sum, m) => sum + m.lessons.length, 0);
@@ -204,7 +203,6 @@ export default function Dashboard({
             </div>
           </div>
 
-          {/* Tutor inline */}
           <div className="mt-4 pt-4 border-t border-slate-800/60 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-400">Practicando con</span>
@@ -290,7 +288,7 @@ export default function Dashboard({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
-                    Sesión {nextLesson.id} · {nextLesson.level}
+                    {nextLesson.level} · Próxima lección
                   </span>
                 </div>
                 <h3 className="font-bold text-sm text-white truncate">{nextLesson.title}</h3>
@@ -396,8 +394,8 @@ export default function Dashboard({
             </span>
           </div>
 
-          {/* Tabs */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {/* Tabs a todo el ancho, 4 columnas */}
+          <div className="grid grid-cols-4 gap-2">
             {availableSublevels.map((sub) => {
               const { done, total } = getSublevelProgress(sub);
               const isActive = activeSublevel === sub;
@@ -409,18 +407,18 @@ export default function Dashboard({
                     setActiveSublevel(sub);
                     setExpandedModuleId(null);
                   }}
-                  className={`px-3.5 py-2 rounded-2xl text-xs font-semibold border transition shrink-0 flex items-center gap-2 ${
+                  className={`w-full px-2 py-3 rounded-2xl border transition flex flex-col items-center justify-center gap-1 ${
                     isActive
-                      ? 'bg-slate-800 border-slate-700 text-white shadow'
-                      : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                      ? 'bg-slate-800 border-slate-600 text-white shadow-lg'
+                      : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
                   }`}
                 >
-                  <span>{sub}</span>
+                  <span className="text-sm sm:text-base font-bold leading-none">{sub}</span>
                   <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                       isDone
                         ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-slate-950 text-slate-400'
+                        : 'bg-slate-950/80 text-slate-400'
                     }`}
                   >
                     {done}/{total}
@@ -432,7 +430,7 @@ export default function Dashboard({
 
           {/* Módulos del subnivel activo */}
           <div className="space-y-2.5">
-            {(modulesBySublevel[activeSublevel] || []).map((module) => {
+            {(modulesBySublevel[activeSublevel] || []).map((module, idx) => {
               const Icon = module.icon;
               const moduleCompleted = module.lessons.filter((l) =>
                 completedLessons.includes(l.id)
@@ -465,7 +463,9 @@ export default function Dashboard({
                         {moduleDone ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-sm text-white truncate">{module.title}</h3>
+                        <h3 className="font-bold text-sm text-white truncate">
+                          {idx + 1}. {module.title.replace(/^A\d\.\d\s·\s/, '')}
+                        </h3>
                         <p className="text-[11px] text-slate-500">
                           {moduleCompleted}/{moduleTotal} lecciones
                         </p>
@@ -480,7 +480,7 @@ export default function Dashboard({
 
                   {isExpanded && (
                     <div className="px-4 pb-4 space-y-2 border-t border-slate-800/60 pt-3">
-                      {module.lessons.map((lesson) => {
+                      {module.lessons.map((lesson, lessonIdx) => {
                         const isCompleted = completedLessons.includes(lesson.id);
                         return (
                           <div
@@ -493,16 +493,15 @@ export default function Dashboard({
                           >
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-amber-400">
-                                  {lesson.id} · {lesson.level}
-                                </span>
+                                <h4 className="font-bold text-xs text-white">
+                                  {lessonIdx + 1}. {lesson.title}
+                                </h4>
                                 {isCompleted && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
+                                  <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold shrink-0">
                                     <CheckCircle2 className="w-3 h-3" /> Superada
                                   </span>
                                 )}
                               </div>
-                              <h4 className="font-bold text-xs text-white">{lesson.title}</h4>
                               <p className="text-[11px] text-slate-400 line-clamp-2">
                                 {lesson.scenario}
                               </p>
