@@ -1,3 +1,8 @@
+import {
+  MessageCircle, Hash, Users, Coffee, Clock, MapPin, Volume2, RefreshCw,
+  ShoppingBag, Sun, Briefcase, HeartPulse, Mic, Landmark, Plane
+} from 'lucide-react';
+
 // Currículum A1 (A1.1 + A1.2) — 75 lecciones
 // A1.1: 8 módulos × 5 lecciones = 40
 // A1.2: 7 módulos × 5 lecciones = 35
@@ -8,6 +13,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m1',
+    icon: MessageCircle,
     title: 'A1.1 · Primeros contactos y presentación',
     description: 'Saludos, nombre, origen, cortesía, estados de ánimo y deletreo.',
     lessons: [
@@ -94,6 +100,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m2',
+    icon: Hash,
     title: 'A1.1 · Números, tiempo y fechas',
     description: 'Números del 1 al 100, la hora, días, meses y cumpleaños.',
     lessons: [
@@ -180,6 +187,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m3',
+    icon: Users,
     title: 'A1.1 · Familia, casa y personas',
     description: 'Familia, describir personas, casa, ubicación y mascotas.',
     lessons: [
@@ -266,6 +274,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m4',
+    icon: Coffee,
     title: 'A1.1 · Panadería, café y compras simples',
     description: 'Pedir en panadería y cafetería, precios, pago y supermercado.',
     lessons: [
@@ -352,6 +361,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m5',
+    icon: Clock,
     title: 'A1.1 · Rutina diaria y verbos básicos',
     description: 'Rutina, querer/poder/tener, necesitar/pedir, gustos y preguntas básicas.',
     lessons: [
@@ -438,6 +448,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m6',
+    icon: MapPin,
     title: 'A1.1 · Ciudad, transporte y direcciones',
     description: 'Lugares de la ciudad, direcciones, transporte y llegada.',
     lessons: [
@@ -524,6 +535,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m7',
+    icon: Volume2,
     title: 'A1.1 · Sonidos y pronunciación clave',
     description: 'W/V, ß/ss, ch/sch, diéresis y ritmo.',
     lessons: [
@@ -610,6 +622,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a11-m8',
+    icon: RefreshCw,
     title: 'A1.1 · Repaso integrador',
     description: 'Repaso de presentación, números, familia, ciudad y rutina.',
     lessons: [
@@ -696,6 +709,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m1',
+    icon: ShoppingBag,
     title: 'A1.2 · Compras, ropa y restaurante',
     description: 'Ropa, cambios, restaurante y mercado.',
     lessons: [
@@ -782,6 +796,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m2',
+    icon: Sun,
     title: 'A1.2 · Tiempo libre, clima y planes',
     description: 'Fin de semana, clima, hobbies, planes e invitaciones.',
     lessons: [
@@ -868,6 +883,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m3',
+    icon: Briefcase,
     title: 'A1.2 · Trabajo básico y estudios',
     description: 'Rol profesional, oficina, teléfono, correo y estudios.',
     lessons: [
@@ -954,6 +970,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m4',
+    icon: HeartPulse,
     title: 'A1.2 · Salud, cuerpo y emergencias simples',
     description: 'Médico, farmacia, cuerpo, emergencias y turnos.',
     lessons: [
@@ -1040,6 +1057,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m5',
+    icon: Mic,
     title: 'A1.2 · Pronunciación y fluidez',
     description: 'Vocales largas/cortas, diptongos, r alemana, entonación y fluidez.',
     lessons: [
@@ -1126,6 +1144,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m6',
+    icon: Landmark,
     title: 'A1.2 · Trámites y servicios',
     description: 'Banco, correo, municipalidad, alquiler y reparaciones.',
     lessons: [
@@ -1212,6 +1231,7 @@ export const CURRICULUM_A1 = [
   // ============================================================
   {
     id: 'a12-m7',
+    icon: Plane,
     title: 'A1.2 · Viajes y repaso integrador',
     description: 'Tren, aeropuerto, hotel, equipaje y repaso final.',
     lessons: [
