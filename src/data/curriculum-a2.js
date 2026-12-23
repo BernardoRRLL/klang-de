@@ -1,3 +1,8 @@
+import {
+  History, CalendarClock, Briefcase, HeartPulse, Mic, Building2, Luggage,
+  ThumbsUp, Plane, Presentation, Landmark, Sparkles
+} from 'lucide-react';
+
 // Currículum A2 (A2.1 + A2.2) — 70 lecciones
 // A2.1: 7 módulos × 5 lecciones = 35
 // A2.2: 7 módulos × 5 lecciones = 35
@@ -8,6 +13,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m1',
+    icon: History,
     title: 'A2.1 · Experiencias y pasado',
     description: 'Contar qué hiciste, viajes, infancia y fin de semana pasado.',
     lessons: [
@@ -94,6 +100,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m2',
+    icon: CalendarClock,
     title: 'A2.1 · Vida diaria y planes',
     description: 'Planes futuros, invitaciones, cambios de compra y citas.',
     lessons: [
@@ -180,6 +187,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m3',
+    icon: Briefcase,
     title: 'A2.1 · Trabajo y estudios',
     description: 'Coordinar reunión, estudios, proyecto y correo formal.',
     lessons: [
@@ -266,6 +274,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m4',
+    icon: HeartPulse,
     title: 'A2.1 · Salud y bienestar',
     description: 'Médico, estilo de vida, emergencias, farmacia y repaso.',
     lessons: [
@@ -352,6 +361,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m5',
+    icon: Mic,
     title: 'A2.1 · Pronunciación y fluidez',
     description: 'Ritmo, sonidos difíciles en contexto, entonación y conectores.',
     lessons: [
@@ -438,6 +448,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m6',
+    icon: Building2,
     title: 'A2.1 · Ciudad, trámites y servicios',
     description: 'Municipalidad, alquiler, reparaciones, banco y repaso.',
     lessons: [
@@ -524,6 +535,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a21-m7',
+    icon: Luggage,
     title: 'A2.1 · Viajes y repaso integrador',
     description: 'Planificar viaje, estación/aeropuerto, hotel, contar viaje y repaso.',
     lessons: [
@@ -610,6 +622,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m1',
+    icon: ThumbsUp,
     title: 'A2.2 · Opiniones y comparaciones',
     description: 'Dar opinión, comparar, acuerdo/desacuerdo y justificar.',
     lessons: [
@@ -696,6 +709,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m2',
+    icon: Plane,
     title: 'A2.2 · Viajes y problemas',
     description: 'Planificar viaje complejo, resolver problemas, anécdota y reclamo.',
     lessons: [
@@ -782,6 +796,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m3',
+    icon: Presentation,
     title: 'A2.2 · Trabajo complejo',
     description: 'Explicar proceso, negociar, reunión con varios puntos y presentar resultados.',
     lessons: [
@@ -868,6 +883,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m4',
+    icon: HeartPulse,
     title: 'A2.2 · Salud y bienestar',
     description: 'Seguimiento médico, hábitos, apoyo, seguro y repaso.',
     lessons: [
@@ -954,6 +970,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m5',
+    icon: Mic,
     title: 'A2.2 · Pronunciación y fluidez',
     description: 'Discurso corto, matices de entonación, compuestos y conectores complejos.',
     lessons: [
@@ -1040,6 +1057,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m6',
+    icon: Landmark,
     title: 'A2.2 · Cultura y sociedad',
     description: 'Costumbres, comparar culturas, proponer, medios y repaso.',
     lessons: [
@@ -1126,6 +1144,7 @@ export const CURRICULUM_A2 = [
   // ============================================================
   {
     id: 'a22-m7',
+    icon: Sparkles,
     title: 'A2.2 · Repaso integrador',
     description: 'Repaso de opiniones, viajes, trabajo, salud y repaso final A2.',
     lessons: [
